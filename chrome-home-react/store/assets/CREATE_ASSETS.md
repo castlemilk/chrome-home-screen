@@ -1,82 +1,44 @@
 # Chrome Web Store Asset Requirements
 
-## Required Assets
+## Source Files
 
-### 1. Store Icon (128x128px)
-- High-quality PNG
-- No transparency in main area
-- Clear, recognizable design
-- Already created: `public/icons/icon128.svg` (convert to PNG)
+- Brand icon source: `public/logo.png`
+- Large splash / promo source: `public/marketing-image.png`
 
-### 2. Screenshots (1280x800px or 640x400px)
-**Required: Minimum 1, Maximum 5**
-
-#### Screenshot 1: Hero Shot
-- Full interface with widgets
-- Beautiful NASA background
-- All widgets visible
-- Title overlay: "Transform Your New Tab"
-
-#### Screenshot 2: Widget Showcase
-- Close-up of weather, stocks, and todo widgets
-- Show real data
-- Title overlay: "Powerful Widgets"
-
-#### Screenshot 3: Customization
-- Edit mode active
-- Dragging a widget
-- Title overlay: "Drag & Drop Customization"
-
-#### Screenshot 4: Background Options
-- Settings panel open
-- Background gallery visible
-- Title overlay: "Stunning Backgrounds"
-
-#### Screenshot 5: Search Features
-- Search bar focused
-- AI chat mode
-- Title overlay: "Smart Search & AI Chat"
-
-### 3. Promotional Images
-
-#### Small Promo Tile (440x280px)
-- Logo centered
-- Tagline: "Beautiful New Tab & Widgets"
-- Gradient background
-- Call-to-action
-
-#### Large Promo Tile (920x680px) [Optional]
-- Split view showing before/after
-- Multiple features highlighted
-- Professional design
-
-#### Marquee Promo Tile (1400x560px) [Optional]
-- Panoramic view of the extension
-- Feature list on the side
-- Premium feel
-
-## Screenshot Creation Script
+## One Command
 
 ```bash
-# Take screenshots using Chrome DevTools
-1. Open extension in Chrome
-2. Open DevTools (F12)
-3. Toggle device toolbar (Ctrl+Shift+M)
-4. Set dimensions to 1280x800
-5. Take screenshots in different states
-6. Add text overlays in image editor
+npm run marketing:bundle
 ```
 
-## Color Palette for Marketing
-- Primary: #667eea (Purple)
-- Secondary: #764ba2 (Deep Purple)
-- Accent: #f5576c (Pink)
-- Text: #ffffff (White)
-- Dark: #1a1a2e (Navy)
+For a full publish-ready pass, including validation, screenshots, release zip, and marketing assets:
 
-## Text Overlay Guidelines
-- Font: System UI or Inter
-- Size: 48-72px for titles
-- Add subtle shadow for readability
-- Position in top-left or bottom-left
-- Keep text minimal and impactful
+```bash
+npm run publish:prep
+```
+
+## Output Bundle
+
+Generated assets are written to:
+
+- `output/marketing/latest/`
+- `output/marketing/beautiful-home-screen-v{version}/`
+
+The bundle contains:
+
+- `icon-128.png`
+- `promo-small-440x280.png`
+- `promo-large-920x680.png`
+- `promo-marquee-1400x560.png`
+- `screenshots/01-hero-dashboard.png`
+- `screenshots/02-widget-showcase.png`
+- `screenshots/03-edit-mode.png`
+- `screenshots/04-background-gallery.png`
+- `screenshots/05-chat-workspace.png`
+- `bundle.json`
+
+## Notes
+
+- The icon set is derived from a centered square crop of `public/logo.png`.
+- The large and marquee promos are derived from `public/marketing-image.png`.
+- Store screenshots are captured at Chrome Web Store dimensions through Playwright, not manual resizing.

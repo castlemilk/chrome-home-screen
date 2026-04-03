@@ -7,21 +7,51 @@ import { fileURLToPath } from 'url'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
-/**
- * Get version from git tag, falling back to package.json
- * Priority: git tag > package.json
- */
+function parseVersion(version) {
+  const match = version.trim().match(/^v?(\d+)\.(\d+)\.(\d+)$/)
+  if (!match) {
+    return null
+  }
+
+  return match.slice(1).map((segment) => Number.parseInt(segment, 10))
+}
+
+function compareVersions(left, right) {
+  const leftParts = parseVersion(left)
+  const rightParts = parseVersion(right)
+
+  if (!leftParts && !rightParts) {
+    return 0
+  }
+
+  if (!leftParts) {
+    return -1
+  }
+
+  if (!rightParts) {
+    return 1
+  }
+
+  for (let index = 0; index < 3; index += 1) {
+    if (leftParts[index] !== rightParts[index]) {
+      return leftParts[index] - rightParts[index]
+    }
+  }
+
+  return 0
+}
+
 function getVersion() {
+  const packagePath = path.join(__dirname, '../package.json')
+  const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf8'))
+  const packageVersion = packageJson.version
+
   try {
-    // Try to get the latest git tag
     const gitTag = execSync('git describe --tags --abbrev=0', { encoding: 'utf8' }).trim()
-    // Remove 'v' prefix if present
-    return gitTag.startsWith('v') ? gitTag.substring(1) : gitTag
-  } catch (error) {
-    // If no git tags exist, fall back to package.json
-    const packagePath = path.join(__dirname, '../package.json')
-    const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf8'))
-    return packageJson.version
+    const gitVersion = gitTag.startsWith('v') ? gitTag.substring(1) : gitTag
+    return compareVersions(gitVersion, packageVersion) >= 0 ? gitVersion : packageVersion
+  } catch {
+    return packageVersion
   }
 }
 

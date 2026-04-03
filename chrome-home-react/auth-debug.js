@@ -37,18 +37,18 @@ async function checkAuth() {
             output('Error decoding token: ' + e.message);
         }
     } else {
-        output('ERROR: No token found\!');
+        output('ERROR: No token found!');
     }
     
     if (data.backend_registered) {
         const regTime = new Date(data.registration_time);
         output('\nOK: Backend registered at: ' + regTime.toISOString());
     } else {
-        output('\nERROR: NOT registered with backend\!');
+        output('\nERROR: NOT registered with backend!');
     }
 }
 
-async function clearAuth() {
+async function _clearAuth() {
     output('\n=== Clearing Authentication ===');
     await chrome.storage.local.remove([
         'ext_auth_token',
@@ -66,13 +66,13 @@ async function clearAuth() {
     }, 1000);
 }
 
-async function testBackend() {
+async function _testBackend() {
     output('\n=== Testing Backend Connection ===');
     
     // Get current auth token
     const stored = await chrome.storage.local.get(['ext_auth_token', 'ext_identity']);
     
-    if (\!stored.ext_auth_token || \!stored.ext_identity) {
+    if (!stored.ext_auth_token || !stored.ext_identity) {
         output('ERROR: No auth token found. Please clear auth and reload.');
         return;
     }
@@ -80,7 +80,7 @@ async function testBackend() {
     output('Testing registration endpoint...');
     
     try {
-        const response = await fetch('https://weather-service-fws6uj4tlq-uc.a.run.app/api/auth/register', {
+        const response = await fetch('https://beautiful-home-screen.web.app/api/auth/register', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -99,7 +99,7 @@ async function testBackend() {
         output('Response: ' + text);
         
         if (response.ok) {
-            output('OK: Registration successful\!');
+            output('OK: Registration successful!');
             await chrome.storage.local.set({
                 backend_registered: true,
                 registration_time: Date.now()

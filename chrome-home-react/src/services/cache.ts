@@ -55,7 +55,7 @@ class CacheService {
   getCacheKey(url: string, params: Record<string, any> = {}): string {
     const sortedParams = Object.keys(params)
       .sort()
-      .map(key => `${key}=${params[key]}`)
+      .map((key) => `${key}=${params[key]}`)
       .join('&')
     return `${CACHE_PREFIX}${url}${sortedParams ? '?' + sortedParams : ''}`
   }
@@ -78,16 +78,19 @@ class CacheService {
 
     // Check Chrome storage
     try {
-      const result = await chrome.storage.local.get([cacheKey, metaKey])
+      const result = (await chrome.storage.local.get([cacheKey, metaKey])) as Record<
+        string,
+        unknown
+      >
       if (result[cacheKey] && result[metaKey]) {
-        const metadata: CacheMetadata = result[metaKey]
+        const metadata = result[metaKey] as CacheMetadata
         if (this.isValid(metadata.timestamp, maxAge)) {
           // Store in memory cache for faster subsequent access
           this.memoryCache.set(cacheKey, {
-            data: result[cacheKey],
-            timestamp: metadata.timestamp
+            data: result[cacheKey] as T,
+            timestamp: metadata.timestamp,
           })
-          return result[cacheKey]
+          return result[cacheKey] as T
         }
         // Clean up expired cache
         await this.remove(key)
@@ -114,7 +117,7 @@ class CacheService {
     try {
       await chrome.storage.local.set({
         [cacheKey]: data,
-        [metaKey]: { timestamp }
+        [metaKey]: { timestamp },
       })
     } catch (error) {
       console.error('Cache write error:', error)
@@ -133,7 +136,7 @@ class CacheService {
     const metaKey = `${CACHE_META_PREFIX}${key}`
 
     this.memoryCache.delete(cacheKey)
-    
+
     try {
       await chrome.storage.local.remove([cacheKey, metaKey])
     } catch (error) {
@@ -146,11 +149,11 @@ class CacheService {
    */
   async clear(): Promise<void> {
     this.memoryCache.clear()
-    
+
     try {
       const keys = await chrome.storage.local.get(null)
-      const cacheKeys = Object.keys(keys).filter(key => 
-        key.startsWith(CACHE_PREFIX) || key.startsWith(CACHE_META_PREFIX)
+      const cacheKeys = Object.keys(keys).filter(
+        (key) => key.startsWith(CACHE_PREFIX) || key.startsWith(CACHE_META_PREFIX)
       )
       await chrome.storage.local.remove(cacheKeys)
     } catch (error) {
@@ -169,12 +172,7 @@ class CacheService {
    * Fetch with caching and deduplication
    */
   async fetchWithCache<T = any>(url: string, options: FetchOptions = {}): Promise<T> {
-    const {
-      params = {},
-      maxAge = 5 * 60 * 1000,
-      forceRefresh = false,
-      ...fetchOptions
-    } = options
+    const { params = {}, maxAge = 5 * 60 * 1000, forceRefresh = false, ...fetchOptions } = options
 
     const cacheKey = this.getCacheKey(url, params)
 
@@ -193,12 +191,12 @@ class CacheService {
 
     // Create new request promise
     const requestPromise = this.performFetch<T>(url, params, fetchOptions)
-      .then(async data => {
+      .then(async (data) => {
         await this.set(cacheKey, data)
         this.pendingRequests.delete(cacheKey)
         return data
       })
-      .catch(error => {
+      .catch((error) => {
         this.pendingRequests.delete(cacheKey)
         throw error
       })
@@ -212,8 +210,8 @@ class CacheService {
    * Perform actual fetch with authentication
    */
   private async performFetch<T = any>(
-    url: string, 
-    params: Record<string, any> = {}, 
+    url: string,
+    params: Record<string, any> = {},
     options: Omit<FetchOptions, 'params' | 'maxAge' | 'forceRefresh'> = {}
   ): Promise<T> {
     const queryString = new URLSearchParams(params).toString()
@@ -222,7 +220,7 @@ class CacheService {
     try {
       // Get authenticated headers
       const authHeaders = await authService.getAuthHeaders()
-      
+
       // Update usage stats
       await authService.updateUsageStats()
 
@@ -230,8 +228,8 @@ class CacheService {
         ...options,
         headers: {
           ...authHeaders,
-          ...options.headers
-        }
+          ...options.headers,
+        },
       })
 
       if (!response.ok) {
@@ -246,14 +244,14 @@ class CacheService {
       return response.text() as T
     } catch (error) {
       console.warn('Authenticated fetch failed, falling back to basic request:', error)
-      
+
       // Fallback to basic request if authentication fails
       const response = await fetch(fullUrl, {
         ...options,
         headers: {
           'Content-Type': 'application/json',
-          ...options.headers
-        }
+          ...options.headers,
+        },
       })
 
       if (!response.ok) {
@@ -295,7 +293,7 @@ class CacheService {
   private notifyListeners<T = any>(key: string, data: T): void {
     const callbacks = this.listeners.get(key)
     if (callbacks) {
-      callbacks.forEach(callback => {
+      callbacks.forEach((callback) => {
         try {
           callback(data)
         } catch (error) {
@@ -308,10 +306,13 @@ class CacheService {
   /**
    * Handle storage changes from other tabs
    */
-  private handleStorageChange(changes: { [key: string]: chrome.storage.StorageChange }, areaName: string): void {
+  private handleStorageChange(
+    changes: { [key: string]: chrome.storage.StorageChange },
+    areaName: string
+  ): void {
     if (areaName !== 'local') return
 
-    Object.keys(changes).forEach(key => {
+    Object.keys(changes).forEach((key) => {
       if (key.startsWith(CACHE_PREFIX) && !key.startsWith(CACHE_META_PREFIX)) {
         const cacheKey = key.replace(CACHE_PREFIX, '')
         const newValue = changes[key].newValue
@@ -320,7 +321,7 @@ class CacheService {
         if (newValue !== undefined) {
           this.memoryCache.set(key, {
             data: newValue,
-            timestamp: Date.now()
+            timestamp: Date.now(),
           })
           // Notify listeners
           this.notifyListeners(cacheKey, newValue)
@@ -341,13 +342,13 @@ class CacheService {
 
     try {
       const keys = await chrome.storage.local.get(null)
-      const cacheKeys = Object.keys(keys).filter(key => 
-        key.startsWith(CACHE_PREFIX) && !key.startsWith(CACHE_META_PREFIX)
+      const cacheKeys = Object.keys(keys).filter(
+        (key) => key.startsWith(CACHE_PREFIX) && !key.startsWith(CACHE_META_PREFIX)
       )
       storageCacheSize = cacheKeys.length
-      
+
       // Estimate size
-      cacheKeys.forEach(key => {
+      cacheKeys.forEach((key) => {
         totalBytes += JSON.stringify(keys[key]).length
       })
     } catch (error) {
@@ -358,7 +359,7 @@ class CacheService {
       memoryCacheSize,
       storageCacheSize,
       totalBytes,
-      pendingRequests: this.pendingRequests.size
+      pendingRequests: this.pendingRequests.size,
     }
   }
 }
@@ -373,24 +374,24 @@ export default cacheService
 export const CacheConfig = {
   WEATHER: {
     maxAge: 15 * 60 * 1000, // 15 minutes
-    key: 'weather'
+    key: 'weather',
   },
   WEATHER_UI_STATE: {
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days for UI state
-    key: 'weather_ui_state'
+    key: 'weather_ui_state',
   },
   STOCKS: {
     maxAge: 1 * 60 * 1000, // 1 minute during market hours
-    key: 'stocks'
+    key: 'stocks',
   },
   NEWS: {
     maxAge: 30 * 60 * 1000, // 30 minutes
-    key: 'news'
+    key: 'news',
   },
   SEARCH_HISTORY: {
     maxAge: 24 * 60 * 60 * 1000, // 24 hours
-    key: 'search_history'
-  }
+    key: 'search_history',
+  },
 }
 
 export type { CachedData, FetchOptions, CacheStats, CacheListener, UnsubscribeFn }

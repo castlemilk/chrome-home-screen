@@ -11,11 +11,14 @@ interface ApiConfig {
   endpoints: ApiEndpoints
 }
 
+export const DEFAULT_WEATHER_SERVICE_URL =
+  'https://beautiful-home-screen.web.app'
+
 export const API_CONFIG: ApiConfig = {
-  // Weather service URL - update this after deploying to Cloud Run
+  // Weather service URL - prefer the stable Firebase Hosting hostname.
   // For local development: http://localhost:8080
-  // For production: https://weather-service-[hash]-uc.a.run.app
-  WEATHER_SERVICE_URL: import.meta.env.VITE_WEATHER_SERVICE_URL || 'https://weather-service-fws6uj4tlq-uc.a.run.app',
+  // For production: https://beautiful-home-screen.web.app
+  WEATHER_SERVICE_URL: import.meta.env.VITE_WEATHER_SERVICE_URL || DEFAULT_WEATHER_SERVICE_URL,
   
   // API endpoints
   endpoints: {

@@ -2,6 +2,7 @@
  * Chrome Extension Authentication Service
  * Handles token generation, validation, and extension identity verification
  */
+import { API_CONFIG } from '../config/api'
 
 interface ExtensionIdentity {
   extensionId: string
@@ -50,7 +51,7 @@ class ExtensionAuthService {
   private readonly storageKey = 'ext_auth_token'
   private readonly identityKey = 'ext_identity'
   private readonly sessionKey = 'ext_session'
-  private readonly baseUrl = 'https://weather-service-fws6uj4tlq-uc.a.run.app/api'
+  private readonly baseUrl = `${API_CONFIG.WEATHER_SERVICE_URL}/api`
 
   /**
    * Generate a unique extension identity
@@ -62,14 +63,14 @@ class ExtensionAuthService {
       const installTime = await this.getInstallTime()
       const userAgent = navigator.userAgent
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-      
+
       // Create a unique fingerprint
       const fingerprint = await this.generateFingerprint({
         extensionId,
         extensionVersion,
         installTime,
         userAgent,
-        timezone
+        timezone,
       })
 
       return {
@@ -78,7 +79,7 @@ class ExtensionAuthService {
         installTime,
         fingerprint,
         userAgent: this.sanitizeUserAgent(userAgent),
-        timezone
+        timezone,
       }
     } catch (error) {
       console.warn('Error generating extension identity:', error)
@@ -89,7 +90,7 @@ class ExtensionAuthService {
         installTime: Date.now(),
         fingerprint: uuidv4(),
         userAgent: 'Chrome Extension',
-        timezone: 'UTC'
+        timezone: 'UTC',
       }
     }
   }
@@ -120,10 +121,12 @@ class ExtensionAuthService {
       const dataBuffer = encoder.encode(dataString)
       const hashBuffer = await crypto.subtle.digest('SHA-256', dataBuffer)
       const hashArray = Array.from(new Uint8Array(hashBuffer))
-      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
+      return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('')
     } catch (error) {
       // Fallback for environments without crypto.subtle
-      return btoa(JSON.stringify(data)).replace(/[^a-zA-Z0-9]/g, '').substring(0, 64)
+      return btoa(JSON.stringify(data))
+        .replace(/[^a-zA-Z0-9]/g, '')
+        .substring(0, 64)
     }
   }
 
@@ -136,10 +139,12 @@ class ExtensionAuthService {
       const dataBuffer = encoder.encode(data)
       const hashBuffer = await crypto.subtle.digest('SHA-256', dataBuffer)
       const hashArray = Array.from(new Uint8Array(hashBuffer))
-      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('')
+      return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('')
     } catch (error) {
       // Fallback
-      return btoa(data).replace(/[^a-zA-Z0-9]/g, '').substring(0, 64)
+      return btoa(data)
+        .replace(/[^a-zA-Z0-9]/g, '')
+        .substring(0, 64)
     }
   }
 
@@ -162,11 +167,11 @@ class ExtensionAuthService {
       // First, check if background script has already generated tokens
       let token = await this.getFromStorage<string>(this.storageKey)
       let identity = await this.getFromStorage<ExtensionIdentity>(this.identityKey)
-      
+
       // Check auth version to force regeneration when signature method changes
       const authVersion = await this.getFromStorage<number>('auth_version')
       const CURRENT_AUTH_VERSION = 2 // Increment this to force regeneration
-      
+
       if (authVersion !== CURRENT_AUTH_VERSION) {
         console.log('🔄 Auth version changed, regenerating tokens with new signature method...')
         token = null
@@ -174,15 +179,18 @@ class ExtensionAuthService {
         await this.clearAuth()
         await this.setInStorage('auth_version', CURRENT_AUTH_VERSION)
       }
-      
+
       // Force regeneration if token has millisecond timestamp (old format)
       if (token) {
         try {
           const parts = token.split('.')
           if (parts.length === 2) {
             const payload = JSON.parse(atob(parts[0]))
-            if (payload.ts && payload.ts > 9999999999) { // More than 10 digits = milliseconds
-              console.log('🔄 Detected old token format with millisecond timestamp, regenerating...')
+            if (payload.ts && payload.ts > 9999999999) {
+              // More than 10 digits = milliseconds
+              console.log(
+                '🔄 Detected old token format with millisecond timestamp, regenerating...'
+              )
               token = null
               identity = null
               await this.clearAuth()
@@ -199,11 +207,11 @@ class ExtensionAuthService {
 
       if (!token || !identity) {
         console.log('⚠️ No auth token found, background script may not have initialized yet')
-        
+
         // If background script hasn't run or failed, generate tokens as fallback
         identity = await this.generateExtensionIdentity()
         token = await this.generateSecureToken(identity)
-        
+
         await this.setInStorage(this.storageKey, token)
         await this.setInStorage(this.identityKey, identity)
 
@@ -235,8 +243,8 @@ class ExtensionAuthService {
           installTime: Date.now(),
           fingerprint: uuidv4(),
           userAgent: 'Chrome Extension',
-          timezone: 'UTC'
-        }
+          timezone: 'UTC',
+        },
       }
     }
   }
@@ -248,11 +256,11 @@ class ExtensionAuthService {
     try {
       const parts = token.split('.')
       if (parts.length !== 2) return Infinity
-      
+
       const payloadBytes = atob(parts[0])
       const payload = JSON.parse(payloadBytes)
-      
-      return Date.now() - ((payload.ts || 0) * 1000) // Convert seconds back to milliseconds
+
+      return Date.now() - (payload.ts || 0) * 1000 // Convert seconds back to milliseconds
     } catch (error) {
       return Infinity // Treat invalid tokens as expired
     }
@@ -269,12 +277,12 @@ class ExtensionAuthService {
       ext: identity.extensionId,
       fp: identity.fingerprint,
       ts: timestamp,
-      nonce
+      nonce,
     }
 
     const tokenData = btoa(JSON.stringify(payload))
     const signature = await this.generateStringHash(tokenData + identity.fingerprint)
-    
+
     return `${tokenData}.${signature.substring(0, 32)}`
   }
 
@@ -289,12 +297,12 @@ class ExtensionAuthService {
           'Content-Type': 'application/json',
           'X-Extension-Token': token,
           'X-Extension-ID': identity.extensionId,
-          'X-Extension-Version': identity.extensionVersion
+          'X-Extension-Version': identity.extensionVersion,
         },
         body: JSON.stringify({
           identity,
-          timestamp: Math.floor(Date.now() / 1000) // Convert to seconds
-        })
+          timestamp: Math.floor(Date.now() / 1000), // Convert to seconds
+        }),
       })
 
       if (!response.ok) {
@@ -303,11 +311,11 @@ class ExtensionAuthService {
 
       const result = await response.json()
       console.log('Extension registered successfully:', result.message)
-      
+
       // Mark as registered in storage
       await this.setInStorage('backend_registered', true)
       await this.setInStorage('registration_time', Date.now())
-      
+
       return result
     } catch (error) {
       console.warn('Extension registration failed:', error)
@@ -322,21 +330,21 @@ class ExtensionAuthService {
     try {
       const { token, identity } = await this.getAuthToken()
       const { v4: uuidv4 } = await import('uuid')
-      
+
       return {
         'X-Extension-Token': token,
         'X-Extension-ID': identity.extensionId,
         'X-Extension-Version': identity.extensionVersion,
         'X-Extension-Fingerprint': identity.fingerprint,
         'X-Request-ID': uuidv4(),
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       }
     } catch (error) {
       console.error('Error getting auth headers:', error)
       // Return minimal headers for fallback
       return {
         'Content-Type': 'application/json',
-        'X-Extension-ID': 'unknown'
+        'X-Extension-ID': 'unknown',
       }
     }
   }
@@ -347,16 +355,16 @@ class ExtensionAuthService {
   async authenticatedFetch(url: string, options: RequestInit = {}): Promise<Response> {
     try {
       const headers = await this.getAuthHeaders()
-      
+
       console.log('🔐 Making authenticated request to:', url)
       console.log('🔑 Auth headers:', headers)
-      
+
       const response = await fetch(url, {
         ...options,
         headers: {
           ...headers,
-          ...(options.headers || {})
-        }
+          ...(options.headers || {}),
+        },
       })
 
       // If we get a 401 with "Extension not registered", try re-registration ONCE
@@ -364,28 +372,28 @@ class ExtensionAuthService {
         // Check if we already tried to re-register recently (within last 5 minutes)
         const lastRetry = await this.getFromStorage<number>('last_auth_retry')
         const now = Date.now()
-        
-        if (lastRetry && (now - lastRetry) < 5 * 60 * 1000) {
+
+        if (lastRetry && now - lastRetry < 5 * 60 * 1000) {
           console.log('⚠️ Already tried re-registration recently, skipping retry')
           return response
         }
-        
+
         const text = await response.clone().text()
         if (text.includes('Extension not registered') || text.includes('inactive')) {
           console.log('🔄 Extension not registered, attempting re-registration...')
-          
+
           // Mark retry attempt
           await this.setInStorage('last_auth_retry', now)
-          
+
           // Clear registration flag and get fresh token
           await this.removeFromStorage('backend_registered')
-          
+
           try {
             const { token, identity } = await this.getAuthToken()
-            
+
             // Try to register
             await this.registerExtension(token, identity)
-            
+
             // Retry the original request once
             console.log('🔄 Retrying request after registration...')
             const retryHeaders = await this.getAuthHeaders()
@@ -393,8 +401,8 @@ class ExtensionAuthService {
               ...options,
               headers: {
                 ...retryHeaders,
-                ...(options.headers || {})
-              }
+                ...(options.headers || {}),
+              },
             })
           } catch (retryError) {
             console.error('Failed to re-register:', retryError)
@@ -446,8 +454,8 @@ class ExtensionAuthService {
   private async getFromStorage<T>(key: string): Promise<T | null> {
     try {
       if (chrome?.storage?.local) {
-        const result = await chrome.storage.local.get(key)
-        return result[key] || null
+        const result = (await chrome.storage.local.get(key)) as Record<string, unknown>
+        return (result[key] as T | undefined) ?? null
       } else {
         // Fallback to localStorage for development
         const item = localStorage.getItem(key)
@@ -492,14 +500,17 @@ class ExtensionAuthService {
     try {
       const identity = await this.getFromStorage<ExtensionIdentity>(this.identityKey)
       const installTime = await this.getInstallTime()
-      const usage = await this.getFromStorage<UsageStats>('usage_stats') || { requests: 0, lastActivity: Date.now() }
-      
+      const usage = (await this.getFromStorage<UsageStats>('usage_stats')) || {
+        requests: 0,
+        lastActivity: Date.now(),
+      }
+
       return {
         identity,
         installTime,
         uptime: Date.now() - installTime,
         requestCount: usage.requests || 0,
-        lastActivity: usage.lastActivity || Date.now()
+        lastActivity: usage.lastActivity || Date.now(),
       }
     } catch (error) {
       console.warn('Error getting extension stats:', error)
@@ -507,7 +518,7 @@ class ExtensionAuthService {
         installTime: Date.now(),
         uptime: 0,
         requestCount: 0,
-        lastActivity: Date.now()
+        lastActivity: Date.now(),
       }
     }
   }
@@ -517,10 +528,13 @@ class ExtensionAuthService {
    */
   async updateUsageStats(): Promise<void> {
     try {
-      const stats = await this.getFromStorage<UsageStats>('usage_stats') || { requests: 0, lastActivity: Date.now() }
+      const stats = (await this.getFromStorage<UsageStats>('usage_stats')) || {
+        requests: 0,
+        lastActivity: Date.now(),
+      }
       stats.requests = (stats.requests || 0) + 1
       stats.lastActivity = Date.now()
-      
+
       await this.setInStorage('usage_stats', stats)
     } catch (error) {
       console.warn('Error updating usage stats:', error)

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Chrome Home - Beautiful New Tab",
   "short_name": "Chrome Home",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Beautiful new tab page with customizable widgets and NASA space backgrounds",
   "author": "Ben Ebsworth",
   "homepage_url": "https://github.com/castlemilk/chrome-home-extension",
@@ -34,7 +34,13 @@
   "host_permissions": [
     "https://query1.finance.yahoo.com/*",
     "https://query2.finance.yahoo.com/*",
-    "https://weather-service-fws6uj4tlq-uc.a.run.app/*"
+    "https://beautiful-home-screen.web.app/*",
+    "https://weather-service-721754716567.australia-southeast1.run.app/*",
+    "https://weather-service-nbhvc7mnsa-ts.a.run.app/*",
+    "https://api.open-meteo.com/*",
+    "https://geocoding-api.open-meteo.com/*",
+    "https://openrouter.ai/*",
+    "https://storage.googleapis.com/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"

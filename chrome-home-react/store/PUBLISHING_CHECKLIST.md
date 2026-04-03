@@ -1,5 +1,13 @@
 # Chrome Web Store Publishing Checklist
 
+## Recommended Command
+
+```bash
+npm run publish:prep
+```
+
+This runs validation, unit tests, e2e tests, Chrome Web Store screenshots, the release artifact build, the release artifact verification step, and the marketing asset bundle.
+
 ## Pre-Publication Requirements
 
 ### ✅ Developer Account Setup
